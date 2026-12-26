@@ -10,6 +10,7 @@
   const DELETED_SEEDS_KEY = 'hindiFlashcards.deletedSeedIds.v1';
 
   const DEFAULT_WORDS = window.HINDI_SEED_WORDS || [];
+  const LEGACY_SEED_HINDI = window.HINDI_LEGACY_SEED_HINDI || {};
   const SEED_CORRECTIONS = {
     'seed-gray': { hindi: ['कोरा', 'धूसर'], transliteration: ['kora', 'dhoosar'] },
     'seed-turn-on': { hindi: ['जलाना', 'चालू करना'], transliteration: ['jalana', 'chaaloo karna'] },
@@ -251,6 +252,26 @@
     return applyCorrectionMap(word, SEED_LABEL_CORRECTIONS);
   }
 
+  function knownSeedAudioTarget(word) {
+    const seed = DEFAULT_WORDS.find((candidate) => candidate.id === word.id);
+    if (seed) return { hindi: seed.hindi, audio: seed.audio };
+    const legacyHindi = LEGACY_SEED_HINDI[word.id];
+    if (!legacyHindi) return null;
+    return { hindi: legacyHindi, audio: `assets/audio/${word.id}.mp3` };
+  }
+
+  function clearMismatchedSeedAudio(word) {
+    const target = knownSeedAudioTarget(word);
+    if (!target || word.audio !== target.audio) return false;
+    if (String(word.hindi || '').normalize('NFC') === String(target.hindi || '').normalize('NFC')) return false;
+    word.audio = '';
+    return true;
+  }
+
+  function sanitizeSeedAudio() {
+    return words.reduce((changed, word) => clearMismatchedSeedAudio(word) || changed, false);
+  }
+
   function loadDeletedSeedIds() {
     try {
       const parsed = JSON.parse(localStorage.getItem(DELETED_SEEDS_KEY) || '[]');
@@ -275,7 +296,10 @@
 
   function mergeMissingSeedWords() {
     const storedVersion = Number(localStorage.getItem(DEFAULTS_VERSION_KEY) || 0);
-    if (storedVersion >= DEFAULTS_VERSION) return;
+    if (storedVersion >= DEFAULTS_VERSION) {
+      if (sanitizeSeedAudio()) saveWords();
+      return;
+    }
 
     const deletedSeedIds = new Set(loadDeletedSeedIds());
     const byId = new Map(words.map((word) => [word.id, word]));
@@ -284,6 +308,7 @@
     if (storedVersion < 5) {
       changed = words.reduce((labelChanged, word) => applySeedLabelCorrections(word) || labelChanged, changed);
     }
+    changed = sanitizeSeedAudio() || changed;
 
     DEFAULT_WORDS.forEach((seed, index) => {
       const normalized = normalizeWord(seed, words.length + index);
@@ -1066,6 +1091,7 @@
         if (importedSeedVersion < 5) {
           imported.forEach(applySeedLabelCorrections);
         }
+        imported.forEach(clearMismatchedSeedAudio);
         if (imported.length === 0) throw new Error('empty');
 
         const merged = [...words];
