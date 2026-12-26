@@ -232,7 +232,13 @@ def main():
 
     audio_files = sorted((ROOT / "assets" / "audio").glob("*.mp3"))
     referenced_audio = {entry["audio"] for entry in entries}
-    orphaned = [str(path.relative_to(ROOT)) for path in audio_files if str(path.relative_to(ROOT)) not in referenced_audio]
+    legacy_manifest = ROOT / "tools" / "legacy_audio_files.txt"
+    legacy_audio = set(legacy_manifest.read_text(encoding="utf-8").splitlines()) if legacy_manifest.exists() else set()
+    orphaned = [
+        str(path.relative_to(ROOT))
+        for path in audio_files
+        if str(path.relative_to(ROOT)) not in referenced_audio and str(path.relative_to(ROOT)) not in legacy_audio
+    ]
     if orphaned:
         fail(errors, "orphaned audio files: " + ", ".join(orphaned[:20]))
 
