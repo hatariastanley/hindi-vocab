@@ -4,7 +4,7 @@
   const WORDS_KEY = 'hindiFlashcards.words.v1';
   const ACTIVITY_KEY = 'hindiFlashcards.activity.v1';
   const MAX_DECK_SIZE = 12;
-  const DEFAULTS_VERSION = 4;
+  const DEFAULTS_VERSION = 5;
   const DEFAULTS_VERSION_KEY = 'hindiFlashcards.defaultsVersion.v1';
 
   const DEFAULT_WORDS = window.HINDI_SEED_WORDS || [];
