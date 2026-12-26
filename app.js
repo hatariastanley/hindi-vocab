@@ -946,13 +946,24 @@
         if (parsed && parsed.activity && typeof parsed.activity === 'object') {
           Object.entries(parsed.activity).forEach(([key, value]) => {
             if (!value || typeof value !== 'object') return;
+            const fields = ['correct', 'practice', 'attempts', 'points'];
             const current = nextActivity[key] || { correct: 0, practice: 0, attempts: 0, points: 0 };
-            nextActivity[key] = {
-              correct: Math.max(current.correct || 0, Number(value.correct) || 0),
-              practice: Math.max(current.practice || 0, Number(value.practice) || 0),
-              attempts: Math.max(current.attempts || 0, Number(value.attempts) || 0),
-              points: Math.max(current.points || 0, Number(value.points) || 0)
-            };
+            const incoming = {};
+            const existingCounts = {};
+            fields.forEach((field) => {
+              existingCounts[field] = Math.max(0, Number(current[field]) || 0);
+              incoming[field] = Math.max(0, Number(value[field]) || 0);
+            });
+            const currentCoversIncoming = fields.every((field) => existingCounts[field] >= incoming[field]);
+            const incomingCoversCurrent = fields.every((field) => incoming[field] >= existingCounts[field]);
+            nextActivity[key] = {};
+            fields.forEach((field) => {
+              nextActivity[key][field] = currentCoversIncoming
+                ? existingCounts[field]
+                : incomingCoversCurrent
+                  ? incoming[field]
+                  : existingCounts[field] + incoming[field];
+            });
           });
         }
 
