@@ -60,6 +60,15 @@
     'seed-shukriya',
     'seed-i-am-ravi'
   ];
+  const PLAYFUL_THEMES = [
+    { bg: '#ff7b7b', bg2: '#ffe4e6', accent: '#e11d48', soft: '#ffe4e6' },
+    { bg: '#67c7ff', bg2: '#e0f2fe', accent: '#0369a1', soft: '#e0f2fe' },
+    { bg: '#f879df', bg2: '#fdf4ff', accent: '#a21caf', soft: '#fae8ff' },
+    { bg: '#bef264', bg2: '#f7fee7', accent: '#4d7c0f', soft: '#ecfccb' },
+    { bg: '#facc15', bg2: '#fefce8', accent: '#a16207', soft: '#fef9c3' },
+    { bg: '#a78bfa', bg2: '#f5f3ff', accent: '#6d28d9', soft: '#ede9fe' },
+    { bg: '#5eead4', bg2: '#f0fdfa', accent: '#0f766e', soft: '#ccfbf1' }
+  ];
 
   const $ = (id) => document.getElementById(id);
   const cardStage = $('cardStage');
@@ -83,6 +92,8 @@
   let wordSearchQuery = '';
   let parentUnlocked = false;
   let playDirection = localStorage.getItem('hindiFlashcards.playDirection.v1') || 'english-hindi';
+  let colorOffset = 0;
+  let popAudioContext = null;
 
   function escapeHtml(value) {
     return String(value ?? '')
@@ -98,6 +109,51 @@
     if (!value) return '';
     if (/^(javascript|data:text|vbscript):/i.test(value)) return '';
     return value;
+  }
+
+  function hashString(value) {
+    let hash = 0;
+    String(value).split('').forEach((character) => {
+      hash = ((hash << 5) - hash + character.charCodeAt(0)) | 0;
+    });
+    return hash;
+  }
+
+  function applyPlayfulTheme(seed) {
+    const baseIndex = typeof seed === 'number' ? seed : hashString(seed);
+    const themeIndex = (((baseIndex + colorOffset) % PLAYFUL_THEMES.length) + PLAYFUL_THEMES.length) % PLAYFUL_THEMES.length;
+    const theme = PLAYFUL_THEMES[themeIndex];
+    const root = document.documentElement;
+    root.style.setProperty('--theme-bg', theme.bg);
+    root.style.setProperty('--theme-bg-2', theme.bg2);
+    root.style.setProperty('--theme-accent', theme.accent);
+    root.style.setProperty('--theme-soft', theme.soft);
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.setAttribute('content', theme.bg);
+  }
+
+  function playPop(frequency = 620) {
+    try {
+      const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextConstructor) return;
+      if (!popAudioContext) popAudioContext = new AudioContextConstructor();
+      if (popAudioContext.state === 'suspended') popAudioContext.resume();
+      const now = popAudioContext.currentTime;
+      const oscillator = popAudioContext.createOscillator();
+      const gain = popAudioContext.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(frequency, now);
+      oscillator.frequency.exponentialRampToValueAtTime(frequency * 1.45, now + 0.08);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.08, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+      oscillator.connect(gain);
+      gain.connect(popAudioContext.destination);
+      oscillator.start(now);
+      oscillator.stop(now + 0.13);
+    } catch (error) {
+      // Sound effects are decorative; pronunciation still works without them.
+    }
   }
 
   function dateKey(date = new Date()) {
@@ -325,7 +381,7 @@
     if (image) {
       return `<img src="${escapeHtml(image)}" alt="${escapeHtml(label)}"${langAttribute}>`;
     }
-    return `<div class="emoji-fallback" role="img" aria-label="${escapeHtml(label)}"${langAttribute}>${escapeHtml(word.emoji || '✨')}</div>`;
+    return `<span class="emoji-fallback" role="img" aria-label="${escapeHtml(label)}"${langAttribute}>${escapeHtml(word.emoji || '✨')}</span>`;
   }
 
   function renderCard() {
@@ -387,12 +443,15 @@
     cardStage.innerHTML = `
       <div class="flashcard">
         ${directionToggle}
-        <div class="picture-wrap">${pictureHtml(word, englishToHindi ? word.english : word.hindi, englishToHindi ? 'en' : 'hi')}</div>
+        <button class="picture-wrap picture-button" type="button" data-action="picture-sound" aria-label="Hear ${escapeHtml(englishToHindi ? word.english : word.hindi)} and change colors">
+          ${pictureHtml(word, englishToHindi ? word.english : word.hindi, englishToHindi ? 'en' : 'hi')}
+        </button>
         <div class="prompt">${promptText}</div>
         ${frontActions}
         ${answerPanel}
       </div>
     `;
+    applyPlayfulTheme(deckIndex);
   }
 
   function renderEmpty() {
@@ -441,6 +500,7 @@
   function startPlay() {
     deck = buildDeck();
     deckIndex = 0;
+    colorOffset = 0;
     revealed = false;
     session = { correct: 0, practice: 0 };
     if (deck.length === 0) {
@@ -575,13 +635,13 @@
             <button class="lang-pill${conversationLang === 'hindi' ? ' active' : ''}" type="button" data-action="talk-lang-hindi">हिंदी</button>
           </div>
         </div>
-        <div class="conversation-bubble ${isHindi ? 'hindi' : 'english'}">
-          <div class="conversation-speaker" aria-hidden="true">${isHindi ? '🧒' : '🧑'}</div>
-          <div class="conversation-body">
-            <p class="conversation-text"${isHindi ? ' lang="hi"' : ''}>${escapeHtml(mainText)}</p>
-            ${subText ? `<div class="transliteration" lang="hi-Latn">${escapeHtml(subText)}</div>` : ''}
-          </div>
-        </div>
+        <button class="conversation-bubble conversation-sound ${isHindi ? 'hindi' : 'english'}" type="button" data-action="talk-bubble-sound" aria-label="Hear ${escapeHtml(mainText)} and change colors">
+          <span class="conversation-speaker" aria-hidden="true">${isHindi ? '🧒' : '🧑'}</span>
+          <span class="conversation-body">
+            <span class="conversation-text"${isHindi ? ' lang="hi"' : ''}>${escapeHtml(mainText)}</span>
+            ${subText ? `<span class="transliteration" lang="hi-Latn">${escapeHtml(subText)}</span>` : ''}
+          </span>
+        </button>
         <p class="hint">Toggle the language, listen, then say it out loud.</p>
         <div class="actions">
           <button class="btn secondary" type="button" data-action="talk-hear-english">🔊 English</button>
@@ -598,6 +658,7 @@
         </div>
       </div>
     `;
+    applyPlayfulTheme(index);
   }
 
   function handleTalkAction(action) {
@@ -617,17 +678,38 @@
         renderConversation();
         break;
       case 'talk-hear-english':
+        playPop();
         speak(word.english, 'en-US', 0.95);
         break;
       case 'talk-hear-hindi':
+        playPop();
         speakHindi(word);
         break;
+      case 'talk-bubble-sound': {
+        colorOffset = (colorOffset + 1) % PLAYFUL_THEMES.length;
+        applyPlayfulTheme(index);
+        const bubble = talkStage.querySelector('.conversation-sound');
+        if (bubble) {
+          bubble.classList.remove('tap-pop');
+          void bubble.offsetWidth;
+          bubble.classList.add('tap-pop');
+        }
+        playPop();
+        if (conversationLang === 'hindi') {
+          speakHindi(word);
+        } else {
+          speak(word.english, 'en-US', 0.95);
+        }
+        break;
+      }
       case 'talk-correct':
+        playPop(760);
         recordResult(word, 'correct', false);
         conversationIndex += 1;
         renderConversation();
         break;
       case 'talk-practice':
+        playPop(420);
         recordResult(word, 'practice', false);
         conversationIndex += 1;
         renderConversation();
@@ -642,6 +724,7 @@
         break;
       case 'talk-restart':
         conversationIndex = 0;
+        colorOffset = 0;
         renderConversation();
         break;
       default:
@@ -666,8 +749,29 @@
         renderCard();
         break;
       case 'hear-english':
-        if (word) speak(word.english, 'en-US', 0.95);
+        if (word) {
+          playPop();
+          speak(word.english, 'en-US', 0.95);
+        }
         break;
+      case 'picture-sound': {
+        if (!word) return;
+        colorOffset = (colorOffset + 1) % PLAYFUL_THEMES.length;
+        applyPlayfulTheme(deckIndex);
+        const pictureButton = cardStage.querySelector('.picture-button');
+        if (pictureButton) {
+          pictureButton.classList.remove('tap-pop');
+          void pictureButton.offsetWidth;
+          pictureButton.classList.add('tap-pop');
+        }
+        playPop();
+        if (playDirection === 'hindi-english') {
+          speakHindi(word);
+        } else {
+          speak(word.english, 'en-US', 0.95);
+        }
+        break;
+      }
       case 'show-answer':
         if (!word) return;
         revealed = true;
@@ -679,18 +783,23 @@
         }
         break;
       case 'hear-hindi':
-        if (word) speakHindi(word);
+        if (word) {
+          playPop();
+          speakHindi(word);
+        }
         break;
       case 'skip':
         nextCard();
         break;
       case 'correct':
         if (!word) return;
+        playPop(760);
         recordResult(word, 'correct');
         nextCard();
         break;
       case 'practice':
         if (!word) return;
+        playPop(420);
         recordResult(word, 'practice');
         nextCard();
         break;
@@ -730,6 +839,7 @@
     $('playView').classList.toggle('active', tabName === 'play');
     $('wordsView').classList.toggle('active', tabName === 'words');
     if (tabName === 'talk') renderConversation();
+    if (tabName === 'play' && deckIndex < deck.length) applyPlayfulTheme(deckIndex);
     renderStats();
   }
 
