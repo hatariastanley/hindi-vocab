@@ -5,6 +5,7 @@
   const ACTIVITY_KEY = 'hindiFlashcards.activity.v1';
   const MAX_DECK_SIZE = 12;
   const DEFAULTS_VERSION = 5;
+  const SEED_CORRECTIONS_VERSION = 4;
   const DEFAULTS_VERSION_KEY = 'hindiFlashcards.defaultsVersion.v1';
 
   const DEFAULT_WORDS = window.HINDI_SEED_WORDS || [];
@@ -236,7 +237,7 @@
   }
 
   function migrateSeedCorrections(storedVersion) {
-    if (storedVersion >= 4) return false;
+    if (storedVersion >= SEED_CORRECTIONS_VERSION) return false;
     return words.reduce((changed, word) => applySeedCorrections(word) || changed, false);
   }
 
@@ -1018,7 +1019,7 @@
           .map((word, index) => normalizeWord(word, index))
           .filter((word) => word.english && word.hindi);
         const importedSeedVersion = Array.isArray(parsed) ? 0 : Number(parsed.seedVersion) || 0;
-        if (importedSeedVersion < DEFAULTS_VERSION) {
+        if (importedSeedVersion < SEED_CORRECTIONS_VERSION) {
           imported.forEach(applySeedCorrections);
         }
         if (imported.length === 0) throw new Error('empty');
