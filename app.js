@@ -875,6 +875,7 @@
   function exportWords() {
     const payload = {
       version: 2,
+      seedVersion: DEFAULTS_VERSION,
       exportedAt: new Date().toISOString(),
       words,
       activity
@@ -905,7 +906,10 @@
         const imported = importedList
           .map((word, index) => normalizeWord(word, index))
           .filter((word) => word.english && word.hindi);
-        imported.forEach(applySeedCorrections);
+        const importedSeedVersion = Array.isArray(parsed) ? 0 : Number(parsed.seedVersion) || 0;
+        if (importedSeedVersion < DEFAULTS_VERSION) {
+          imported.forEach(applySeedCorrections);
+        }
         if (imported.length === 0) throw new Error('empty');
 
         const merged = [...words];
