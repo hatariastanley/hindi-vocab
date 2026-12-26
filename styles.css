@@ -931,3 +931,9 @@ input {
     margin-top: 5px;
   }
 }
+
+@media (max-width: 760px) and (orientation: landscape) and (max-height: 560px) {
+  .app {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+}
