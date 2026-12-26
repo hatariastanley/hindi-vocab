@@ -443,7 +443,7 @@
     cardStage.innerHTML = `
       <div class="flashcard">
         ${directionToggle}
-        <button class="picture-wrap picture-button" type="button" data-action="picture-sound" aria-label="Hear ${escapeHtml(englishToHindi ? word.english : word.hindi)} and change colors">
+        <button class="picture-wrap picture-button" type="button" data-action="picture-sound">
           ${pictureHtml(word, englishToHindi ? word.english : word.hindi, englishToHindi ? 'en' : 'hi')}
         </button>
         <div class="prompt">${promptText}</div>
@@ -635,7 +635,7 @@
             <button class="lang-pill${conversationLang === 'hindi' ? ' active' : ''}" type="button" data-action="talk-lang-hindi">हिंदी</button>
           </div>
         </div>
-        <button class="conversation-bubble conversation-sound ${isHindi ? 'hindi' : 'english'}" type="button" data-action="talk-bubble-sound" aria-label="Hear ${escapeHtml(mainText)} and change colors">
+        <button class="conversation-bubble conversation-sound ${isHindi ? 'hindi' : 'english'}" type="button" data-action="talk-bubble-sound">
           <span class="conversation-speaker" aria-hidden="true">${isHindi ? '🧒' : '🧑'}</span>
           <span class="conversation-body">
             <span class="conversation-text"${isHindi ? ' lang="hi"' : ''}>${escapeHtml(mainText)}</span>
