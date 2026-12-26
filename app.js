@@ -902,7 +902,10 @@
         let updated = 0;
 
         imported.forEach((word) => {
-          const index = merged.findIndex((existing) => existing.id === word.id || wordKey(existing) === wordKey(word));
+          let index = merged.findIndex((existing) => existing.id === word.id);
+          if (index < 0) {
+            index = merged.findIndex((existing) => wordKey(existing) === wordKey(word));
+          }
           if (index < 0) {
             merged.push(word);
             added += 1;
