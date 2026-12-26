@@ -318,12 +318,13 @@
     return findWord(deck[deckIndex]) || null;
   }
 
-  function pictureHtml(word) {
+  function pictureHtml(word, accessibleLabel) {
     const image = safeImageUrl(word.image);
+    const label = accessibleLabel || word.english;
     if (image) {
-      return `<img src="${escapeHtml(image)}" alt="${escapeHtml(word.english)}">`;
+      return `<img src="${escapeHtml(image)}" alt="${escapeHtml(label)}">`;
     }
-    return `<div class="emoji-fallback" role="img" aria-label="${escapeHtml(word.english)}">${escapeHtml(word.emoji || '✨')}</div>`;
+    return `<div class="emoji-fallback" role="img" aria-label="${escapeHtml(label)}">${escapeHtml(word.emoji || '✨')}</div>`;
   }
 
   function renderCard() {
@@ -385,7 +386,7 @@
     cardStage.innerHTML = `
       <div class="flashcard">
         ${directionToggle}
-        <div class="picture-wrap">${pictureHtml(word)}</div>
+        <div class="picture-wrap">${pictureHtml(word, englishToHindi ? word.english : word.hindi)}</div>
         <div class="prompt">${promptText}</div>
         ${frontActions}
         ${answerPanel}
