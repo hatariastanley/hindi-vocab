@@ -7,6 +7,7 @@
   const DEFAULTS_VERSION = 5;
   const SEED_CORRECTIONS_VERSION = 4;
   const DEFAULTS_VERSION_KEY = 'hindiFlashcards.defaultsVersion.v1';
+  const DELETED_SEEDS_KEY = 'hindiFlashcards.deletedSeedIds.v1';
 
   const DEFAULT_WORDS = window.HINDI_SEED_WORDS || [];
   const SEED_CORRECTIONS = {
@@ -236,6 +237,23 @@
     return changed;
   }
 
+  function loadDeletedSeedIds() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(DELETED_SEEDS_KEY) || '[]');
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch (error) {
+      return [];
+    }
+  }
+
+  function saveDeletedSeedIds(ids) {
+    try {
+      localStorage.setItem(DELETED_SEEDS_KEY, JSON.stringify([...new Set(ids)]));
+    } catch (error) {
+      // Deletion still applies to this install even if the tombstone cannot be saved.
+    }
+  }
+
   function migrateSeedCorrections(storedVersion) {
     if (storedVersion >= SEED_CORRECTIONS_VERSION) return false;
     return words.reduce((changed, word) => applySeedCorrections(word) || changed, false);
@@ -245,12 +263,14 @@
     const storedVersion = Number(localStorage.getItem(DEFAULTS_VERSION_KEY) || 0);
     if (storedVersion >= DEFAULTS_VERSION) return;
 
+    const deletedSeedIds = new Set(loadDeletedSeedIds());
     const byId = new Map(words.map((word) => [word.id, word]));
     const byKey = new Map(words.map((word) => [wordKey(word), word]));
     let changed = migrateSeedCorrections(storedVersion);
 
     DEFAULT_WORDS.forEach((seed, index) => {
       const normalized = normalizeWord(seed, words.length + index);
+      if (deletedSeedIds.has(normalized.id)) return;
       const existing = byId.get(normalized.id) || byKey.get(wordKey(normalized));
 
       if (!existing) {
@@ -1088,6 +1108,10 @@
         }
 
         if (saveWords(merged)) {
+          const importedSeedIds = new Set(imported.map((word) => word.id).filter((wordId) => wordId.startsWith('seed-')));
+          if (importedSeedIds.size) {
+            saveDeletedSeedIds(loadDeletedSeedIds().filter((wordId) => !importedSeedIds.has(wordId)));
+          }
           words = merged;
           if (saveActivity(nextActivity)) {
             activity = nextActivity;
@@ -1159,6 +1183,9 @@
       const ok = window.confirm(`Delete "${word.english}" (${word.hindi})?`);
       if (!ok) return;
       words = words.filter((item) => item.id !== id);
+      if (id.startsWith('seed-')) {
+        saveDeletedSeedIds([...loadDeletedSeedIds(), id]);
+      }
       saveWords();
       renderWordList();
       if ($('wordId').value === id) closeWordForm();
