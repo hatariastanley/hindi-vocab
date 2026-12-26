@@ -226,7 +226,7 @@ window.HINDI_SEED_WORDS = [
   { id: 'seed-core-vegetable', english: 'vegetable', hindi: 'सब्ज़ी', transliteration: 'sabzi', emoji: '🥕', audio: 'assets/audio/seed-core-vegetable.mp3' },
   { id: 'seed-core-kaa', english: 'of (masculine)', hindi: 'का', transliteration: 'kaa', emoji: '🔗', audio: 'assets/audio/seed-core-kaa.mp3' },
   { id: 'seed-core-kee', english: 'of (feminine)', hindi: 'की', transliteration: 'kee', emoji: '🔗', audio: 'assets/audio/seed-core-kee.mp3' },
-  { id: 'seed-core-ke', english: 'of / plural marker', hindi: 'के', transliteration: 'ke', emoji: '🔗', audio: 'assets/audio/seed-core-ke.mp3' },
+  { id: 'seed-core-ke', english: 'of (masculine plural/oblique)', hindi: 'के', transliteration: 'ke', emoji: '🔗', audio: 'assets/audio/seed-core-ke.mp3' },
   { id: 'seed-core-ko', english: 'to / object marker', hindi: 'को', transliteration: 'ko', emoji: '🎯', audio: 'assets/audio/seed-core-ko.mp3' },
   { id: 'seed-core-ki', english: 'that (connector)', hindi: 'कि', transliteration: 'ki', emoji: '💬', audio: 'assets/audio/seed-core-ki.mp3' },
   { id: 'seed-core-to', english: 'then / so', hindi: 'तो', transliteration: 'to', emoji: '➡️', audio: 'assets/audio/seed-core-to.mp3' },
