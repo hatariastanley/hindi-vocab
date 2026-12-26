@@ -34,6 +34,12 @@
     'seed-kitchen-eat-meal': { english: ['eating meal', 'eating a meal'] },
     'seed-orange-fruit': { english: ['orange', 'orange (fruit)'], transliteration: ['santara', 'santra'] }
   };
+  const SEED_LABEL_CORRECTIONS = {
+    'seed-core-now': { english: ['now', 'right now'] },
+    'seed-core-work': { english: ['work', 'to work'] },
+    'seed-core-kaam': { english: ['work', 'work / job'] },
+    'seed-core-ke': { english: ['of / plural marker', 'of (masculine plural/oblique)'] }
+  };
   const CONVERSATION_IDS = [
     'seed-hello',
     'seed-how-are-you',
@@ -221,8 +227,8 @@
     }
   }
 
-  function applySeedCorrections(word) {
-    const corrections = SEED_CORRECTIONS[word.id];
+  function applyCorrectionMap(word, correctionMap) {
+    const corrections = correctionMap[word.id];
     if (!corrections) return false;
     let changed = false;
 
@@ -235,6 +241,14 @@
     });
 
     return changed;
+  }
+
+  function applySeedCorrections(word) {
+    return applyCorrectionMap(word, SEED_CORRECTIONS);
+  }
+
+  function applySeedLabelCorrections(word) {
+    return applyCorrectionMap(word, SEED_LABEL_CORRECTIONS);
   }
 
   function loadDeletedSeedIds() {
@@ -267,6 +281,9 @@
     const byId = new Map(words.map((word) => [word.id, word]));
     const byKey = new Map(words.map((word) => [wordKey(word), word]));
     let changed = migrateSeedCorrections(storedVersion);
+    if (storedVersion < 5) {
+      changed = words.reduce((labelChanged, word) => applySeedLabelCorrections(word) || labelChanged, changed);
+    }
 
     DEFAULT_WORDS.forEach((seed, index) => {
       const normalized = normalizeWord(seed, words.length + index);
@@ -1045,6 +1062,9 @@
         const importedSeedVersion = Array.isArray(parsed) ? 0 : Number(parsed.seedVersion) || 0;
         if (importedSeedVersion < SEED_CORRECTIONS_VERSION) {
           imported.forEach(applySeedCorrections);
+        }
+        if (importedSeedVersion < 5) {
+          imported.forEach(applySeedLabelCorrections);
         }
         if (imported.length === 0) throw new Error('empty');
 
