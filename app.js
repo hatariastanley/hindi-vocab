@@ -924,11 +924,12 @@
           }
 
           const existing = merged[index];
+          const useExistingProgress = (existing.lastSeen || 0) >= (word.lastSeen || 0);
           const next = {
             ...existing,
             ...word,
             id: existing.id || word.id,
-            box: Math.max(existing.box || 1, word.box || 1),
+            box: useExistingProgress ? existing.box || 1 : word.box || 1,
             correct: Math.max(existing.correct || 0, word.correct || 0),
             incorrect: Math.max(existing.incorrect || 0, word.incorrect || 0),
             lastSeen: Math.max(existing.lastSeen || 0, word.lastSeen || 0) || null,
