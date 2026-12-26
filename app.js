@@ -153,9 +153,9 @@
     return initial;
   }
 
-  function saveWords() {
+  function saveWords(list = words) {
     try {
-      localStorage.setItem(WORDS_KEY, JSON.stringify(words));
+      localStorage.setItem(WORDS_KEY, JSON.stringify(list));
       return true;
     } catch (error) {
       window.alert('Could not save the word list. Storage may be full; try smaller pictures or export first.');
@@ -227,8 +227,13 @@
     }
   }
 
-  function saveActivity() {
-    localStorage.setItem(ACTIVITY_KEY, JSON.stringify(activity));
+  function saveActivity(value = activity) {
+    try {
+      localStorage.setItem(ACTIVITY_KEY, JSON.stringify(value));
+      return true;
+    } catch (error) {
+      return false;
+    }
   }
 
   function todayActivity(create = false) {
@@ -935,22 +940,27 @@
           }
         });
 
+        const nextActivity = JSON.parse(JSON.stringify(activity));
         if (parsed && parsed.activity && typeof parsed.activity === 'object') {
           Object.entries(parsed.activity).forEach(([key, value]) => {
             if (!value || typeof value !== 'object') return;
-            const current = activity[key] || { correct: 0, practice: 0, attempts: 0, points: 0 };
-            activity[key] = {
+            const current = nextActivity[key] || { correct: 0, practice: 0, attempts: 0, points: 0 };
+            nextActivity[key] = {
               correct: Math.max(current.correct || 0, Number(value.correct) || 0),
               practice: Math.max(current.practice || 0, Number(value.practice) || 0),
               attempts: Math.max(current.attempts || 0, Number(value.attempts) || 0),
               points: Math.max(current.points || 0, Number(value.points) || 0)
             };
           });
-          saveActivity();
         }
 
-        words = merged;
-        if (saveWords()) {
+        if (saveWords(merged)) {
+          words = merged;
+          if (saveActivity(nextActivity)) {
+            activity = nextActivity;
+          } else {
+            window.alert('Words were imported, but progress could not be saved because storage is full.');
+          }
           renderWordList();
           renderStats();
           window.alert(`Imported ${added} new and updated ${updated} word${updated === 1 ? '' : 's'}. Existing words were kept.`);
