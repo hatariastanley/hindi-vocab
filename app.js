@@ -262,6 +262,10 @@
       }
 
       ['transliteration', 'emoji', 'image', 'audio'].forEach((field) => {
+        if (field === 'audio'
+          && String(existing.hindi || '').normalize('NFC') !== String(normalized.hindi || '').normalize('NFC')) {
+          return;
+        }
         if (!existing[field] && normalized[field]) {
           existing[field] = normalized[field];
           changed = true;
