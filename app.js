@@ -163,23 +163,25 @@
     }
   }
 
-  function migrateSeedCorrections(storedVersion) {
-    if (storedVersion >= 4) return false;
+  function applySeedCorrections(word) {
+    const corrections = SEED_CORRECTIONS[word.id];
+    if (!corrections) return false;
     let changed = false;
 
-    Object.entries(SEED_CORRECTIONS).forEach(([id, corrections]) => {
-      const word = words.find((item) => item.id === id);
-      if (!word) return;
-      Object.entries(corrections).forEach(([field, [from, to]]) => {
-        const current = String(word[field] || '');
-        if (current.normalize('NFC') === from.normalize('NFC')) {
-          word[field] = to.normalize('NFC');
-          changed = true;
-        }
-      });
+    Object.entries(corrections).forEach(([field, [from, to]]) => {
+      const current = String(word[field] || '');
+      if (current.normalize('NFC') === from.normalize('NFC')) {
+        word[field] = to.normalize('NFC');
+        changed = true;
+      }
     });
 
     return changed;
+  }
+
+  function migrateSeedCorrections(storedVersion) {
+    if (storedVersion >= 4) return false;
+    return words.reduce((changed, word) => applySeedCorrections(word) || changed, false);
   }
 
   function mergeMissingSeedWords() {
@@ -894,7 +896,10 @@
         const importedList = Array.isArray(parsed) ? parsed : parsed.words;
         if (!Array.isArray(importedList)) throw new Error('bad shape');
 
-        const imported = importedList.map((word, index) => normalizeWord(word, index)).filter((word) => word.english && word.hindi);
+        const imported = importedList
+          .map((word, index) => normalizeWord(word, index))
+          .filter((word) => word.english && word.hindi);
+        imported.forEach(applySeedCorrections);
         if (imported.length === 0) throw new Error('empty');
 
         const merged = [...words];
