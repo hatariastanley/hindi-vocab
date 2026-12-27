@@ -4,10 +4,43 @@
   const WORDS_KEY = 'hindiFlashcards.words.v1';
   const ACTIVITY_KEY = 'hindiFlashcards.activity.v1';
   const MAX_DECK_SIZE = 12;
-  const DEFAULTS_VERSION = 3;
+  const DEFAULTS_VERSION = 5;
+  const SEED_CORRECTIONS_VERSION = 4;
   const DEFAULTS_VERSION_KEY = 'hindiFlashcards.defaultsVersion.v1';
+  const DELETED_SEEDS_KEY = 'hindiFlashcards.deletedSeedIds.v1';
 
   const DEFAULT_WORDS = window.HINDI_SEED_WORDS || [];
+  const LEGACY_SEED_HINDI = window.HINDI_LEGACY_SEED_HINDI || {};
+  const SEED_CORRECTIONS = {
+    'seed-gray': { hindi: ['कोरा', 'धूसर'], transliteration: ['kora', 'dhoosar'] },
+    'seed-turn-on': { hindi: ['जलाना', 'चालू करना'], transliteration: ['jalana', 'chaaloo karna'] },
+    'seed-turn-off': { hindi: ['बुझाना', 'बंद करना'], transliteration: ['bujhana', 'band karna'] },
+    'seed-white': { transliteration: ['safeed', 'safed'] },
+    'seed-kitchen-orange-juice': { transliteration: ['santre ka ras nikalna', 'santre ka ras nikaalna'] },
+    'seed-watermelon': { hindi: ['तरबूज़', 'तरबूज़'], transliteration: ['tarbooj', 'tarbooz'] },
+    'seed-was': { hindi: ['था', 'था / थी'], transliteration: ['tha', 'tha / thi'] },
+    'seed-will-be': { hindi: ['होगा', 'होगा / होगी'], transliteration: ['hoga', 'hoga / hogi'] },
+    'seed-is-doing': { hindi: ['कर रहा है', 'कर रहा है / कर रही है'], transliteration: ['kar raha hai', 'kar raha hai / kar rahi hai'] },
+    'seed-listen': { hindi: ['सुनो।', 'सुनिए।'], transliteration: ['suno.', 'suniye.'] },
+    'seed-come-here': { hindi: ['यहाँ आओ।', 'यहाँ आइए।'], transliteration: ['yahan aao.', 'yahan aaiye.'] },
+    'seed-how-are-you': { english: ['How are you?', 'How are you? (informal)'] },
+    'seed-turquoise': { hindi: ['फ़िरोज़ा', 'फ़िरोज़ी'], transliteration: ['firoza', 'firozi'] },
+    'seed-fast': { hindi: ['तेज', 'तेज़'] },
+    'seed-onion': { hindi: ['प्याज', 'प्याज़'] },
+    'seed-old': { english: ['old', 'old (thing)'] },
+    'seed-kitchen-sabzi-fruit-sort': { hindi: ['सब्ज़ी और फल अलग करना', 'सब्ज़ियाँ और फल अलग करना'], transliteration: ['sabzi aur phal alag karna', 'sabziyaan aur phal alag karna'] },
+    'seed-brave': { hindi: ['साहसी', 'बहादुर'], transliteration: ['saahsi', 'bahadur'] },
+    'seed-shukriya': { english: ['Thank you (shukriya)', 'Thank you (alternate)'] },
+    'seed-bittergourd': { english: ['bittergourd', 'bitter gourd'] },
+    'seed-kitchen-eat-meal': { english: ['eating meal', 'eating a meal'] },
+    'seed-orange-fruit': { english: ['orange', 'orange (fruit)'], transliteration: ['santara', 'santra'] }
+  };
+  const SEED_LABEL_CORRECTIONS = {
+    'seed-core-now': { english: ['now', 'right now'] },
+    'seed-core-work': { english: ['work', 'to work'] },
+    'seed-core-kaam': { english: ['work', 'work / job'] },
+    'seed-core-ke': { english: ['of / plural marker', 'of (masculine plural/oblique)'] }
+  };
   const CONVERSATION_IDS = [
     'seed-hello',
     'seed-how-are-you',
@@ -36,6 +69,15 @@
     'seed-shukriya',
     'seed-i-am-ravi'
   ];
+  const PLAYFUL_THEMES = [
+    { bg: '#ff7b7b', bg2: '#ffe4e6', accent: '#e11d48', soft: '#ffe4e6' },
+    { bg: '#67c7ff', bg2: '#e0f2fe', accent: '#0369a1', soft: '#e0f2fe' },
+    { bg: '#f879df', bg2: '#fdf4ff', accent: '#a21caf', soft: '#fae8ff' },
+    { bg: '#bef264', bg2: '#f7fee7', accent: '#4d7c0f', soft: '#ecfccb' },
+    { bg: '#facc15', bg2: '#fefce8', accent: '#a16207', soft: '#fef9c3' },
+    { bg: '#a78bfa', bg2: '#f5f3ff', accent: '#6d28d9', soft: '#ede9fe' },
+    { bg: '#5eead4', bg2: '#f0fdfa', accent: '#0f766e', soft: '#ccfbf1' }
+  ];
 
   const $ = (id) => document.getElementById(id);
   const cardStage = $('cardStage');
@@ -57,14 +99,18 @@
   let conversationIndex = 0;
   let conversationLang = 'english';
   let wordSearchQuery = '';
+  let parentUnlocked = false;
+  let playDirection = localStorage.getItem('hindiFlashcards.playDirection.v1') || 'english-hindi';
+  let colorOffset = 0;
+  let popAudioContext = null;
 
   function escapeHtml(value) {
     return String(value ?? '')
-      .replaceAll('&', '&amp;')
-      .replaceAll('<', '&lt;')
-      .replaceAll('>', '&gt;')
-      .replaceAll('"', '&quot;')
-      .replaceAll("'", '&#39;');
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function safeImageUrl(url) {
@@ -72,6 +118,51 @@
     if (!value) return '';
     if (/^(javascript|data:text|vbscript):/i.test(value)) return '';
     return value;
+  }
+
+  function hashString(value) {
+    let hash = 0;
+    String(value).split('').forEach((character) => {
+      hash = ((hash << 5) - hash + character.charCodeAt(0)) | 0;
+    });
+    return hash;
+  }
+
+  function applyPlayfulTheme(seed) {
+    const baseIndex = typeof seed === 'number' ? seed : hashString(seed);
+    const themeIndex = (((baseIndex + colorOffset) % PLAYFUL_THEMES.length) + PLAYFUL_THEMES.length) % PLAYFUL_THEMES.length;
+    const theme = PLAYFUL_THEMES[themeIndex];
+    const root = document.documentElement;
+    root.style.setProperty('--theme-bg', theme.bg);
+    root.style.setProperty('--theme-bg-2', theme.bg2);
+    root.style.setProperty('--theme-accent', theme.accent);
+    root.style.setProperty('--theme-soft', theme.soft);
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.setAttribute('content', theme.bg);
+  }
+
+  function playPop(frequency = 620) {
+    try {
+      const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextConstructor) return;
+      if (!popAudioContext) popAudioContext = new AudioContextConstructor();
+      if (popAudioContext.state === 'suspended') popAudioContext.resume();
+      const now = popAudioContext.currentTime;
+      const oscillator = popAudioContext.createOscillator();
+      const gain = popAudioContext.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(frequency, now);
+      oscillator.frequency.exponentialRampToValueAtTime(frequency * 1.45, now + 0.08);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.08, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+      oscillator.connect(gain);
+      gain.connect(popAudioContext.destination);
+      oscillator.start(now);
+      oscillator.stop(now + 0.13);
+    } catch (error) {
+      // Sound effects are decorative; pronunciation still works without them.
+    }
   }
 
   function dateKey(date = new Date()) {
@@ -127,20 +218,101 @@
     return initial;
   }
 
-  function saveWords() {
-    localStorage.setItem(WORDS_KEY, JSON.stringify(words));
+  function saveWords(list = words) {
+    try {
+      localStorage.setItem(WORDS_KEY, JSON.stringify(list));
+      return true;
+    } catch (error) {
+      window.alert('Could not save the word list. Storage may be full; try smaller pictures or export first.');
+      return false;
+    }
+  }
+
+  function applyCorrectionMap(word, correctionMap) {
+    const corrections = correctionMap[word.id];
+    if (!corrections) return false;
+    let changed = false;
+
+    Object.entries(corrections).forEach(([field, [from, to]]) => {
+      const current = String(word[field] || '');
+      if (current.normalize('NFC') === from.normalize('NFC')) {
+        word[field] = to.normalize('NFC');
+        changed = true;
+      }
+    });
+
+    return changed;
+  }
+
+  function applySeedCorrections(word) {
+    return applyCorrectionMap(word, SEED_CORRECTIONS);
+  }
+
+  function applySeedLabelCorrections(word) {
+    return applyCorrectionMap(word, SEED_LABEL_CORRECTIONS);
+  }
+
+  function knownSeedAudioTarget(word) {
+    const seed = DEFAULT_WORDS.find((candidate) => candidate.id === word.id);
+    if (seed) return { hindi: seed.hindi, audio: seed.audio };
+    const legacyHindi = LEGACY_SEED_HINDI[word.id];
+    if (!legacyHindi) return null;
+    return { hindi: legacyHindi, audio: `assets/audio/${word.id}.mp3` };
+  }
+
+  function clearMismatchedSeedAudio(word) {
+    const target = knownSeedAudioTarget(word);
+    if (!target || word.audio !== target.audio) return false;
+    if (String(word.hindi || '').normalize('NFC') === String(target.hindi || '').normalize('NFC')) return false;
+    word.audio = '';
+    return true;
+  }
+
+  function sanitizeSeedAudio() {
+    return words.reduce((changed, word) => clearMismatchedSeedAudio(word) || changed, false);
+  }
+
+  function loadDeletedSeedIds() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(DELETED_SEEDS_KEY) || '[]');
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch (error) {
+      return [];
+    }
+  }
+
+  function saveDeletedSeedIds(ids) {
+    try {
+      localStorage.setItem(DELETED_SEEDS_KEY, JSON.stringify([...new Set(ids)]));
+    } catch (error) {
+      // Deletion still applies to this install even if the tombstone cannot be saved.
+    }
+  }
+
+  function migrateSeedCorrections(storedVersion) {
+    if (storedVersion >= SEED_CORRECTIONS_VERSION) return false;
+    return words.reduce((changed, word) => applySeedCorrections(word) || changed, false);
   }
 
   function mergeMissingSeedWords() {
     const storedVersion = Number(localStorage.getItem(DEFAULTS_VERSION_KEY) || 0);
-    if (storedVersion >= DEFAULTS_VERSION) return;
+    if (storedVersion >= DEFAULTS_VERSION) {
+      if (sanitizeSeedAudio()) saveWords();
+      return;
+    }
 
+    const deletedSeedIds = new Set(loadDeletedSeedIds());
     const byId = new Map(words.map((word) => [word.id, word]));
     const byKey = new Map(words.map((word) => [wordKey(word), word]));
-    let changed = false;
+    let changed = migrateSeedCorrections(storedVersion);
+    if (storedVersion < 5) {
+      changed = words.reduce((labelChanged, word) => applySeedLabelCorrections(word) || labelChanged, changed);
+    }
+    changed = sanitizeSeedAudio() || changed;
 
     DEFAULT_WORDS.forEach((seed, index) => {
       const normalized = normalizeWord(seed, words.length + index);
+      if (deletedSeedIds.has(normalized.id)) return;
       const existing = byId.get(normalized.id) || byKey.get(wordKey(normalized));
 
       if (!existing) {
@@ -152,6 +324,10 @@
       }
 
       ['transliteration', 'emoji', 'image', 'audio'].forEach((field) => {
+        if (field === 'audio'
+          && String(existing.hindi || '').normalize('NFC') !== String(normalized.hindi || '').normalize('NFC')) {
+          return;
+        }
         if (!existing[field] && normalized[field]) {
           existing[field] = normalized[field];
           changed = true;
@@ -174,8 +350,13 @@
     }
   }
 
-  function saveActivity() {
-    localStorage.setItem(ACTIVITY_KEY, JSON.stringify(activity));
+  function saveActivity(value = activity) {
+    try {
+      localStorage.setItem(ACTIVITY_KEY, JSON.stringify(value));
+      return true;
+    } catch (error) {
+      return false;
+    }
   }
 
   function todayActivity(create = false) {
@@ -260,12 +441,14 @@
     return findWord(deck[deckIndex]) || null;
   }
 
-  function pictureHtml(word) {
+  function pictureHtml(word, accessibleLabel, labelLang = 'en') {
     const image = safeImageUrl(word.image);
+    const label = accessibleLabel || word.english;
+    const langAttribute = ` lang="${escapeHtml(labelLang)}"`;
     if (image) {
-      return `<img src="${escapeHtml(image)}" alt="${escapeHtml(word.english)}">`;
+      return `<img src="${escapeHtml(image)}" alt="${escapeHtml(label)}"${langAttribute}>`;
     }
-    return `<div class="emoji-fallback" aria-hidden="true">${escapeHtml(word.emoji || '✨')}</div>`;
+    return `<span class="emoji-fallback" role="img" aria-label="${escapeHtml(label)}"${langAttribute}>${escapeHtml(word.emoji || '✨')}</span>`;
   }
 
   function renderCard() {
@@ -281,15 +464,34 @@
       return;
     }
 
+    const englishToHindi = playDirection !== 'hindi-english';
+    const promptText = englishToHindi
+      ? `How do you say “${escapeHtml(word.english)}” in Hindi?`
+      : `What does “${escapeHtml(word.hindi)}” mean in English?`;
+    const answerMain = englishToHindi ? word.hindi : word.english;
+    const answerLabel = englishToHindi ? word.english : word.hindi;
+    const answerSub = word.transliteration;
+    const frontSoundAction = englishToHindi ? 'hear-english' : 'hear-hindi';
+    const frontSoundLabel = englishToHindi ? '🔊 Hear English' : '🔊 Hear Hindi';
+
+    const directionToggle = `
+      <div class="direction-toggle" role="group" aria-label="Practice direction">
+        <button class="lang-pill${englishToHindi ? ' active' : ''}" type="button" data-action="direction-english-hindi">English → Hindi</button>
+        <button class="lang-pill${!englishToHindi ? ' active' : ''}" type="button" data-action="direction-hindi-english">हिंदी → English</button>
+      </div>
+    `;
+
     const answerPanel = revealed
       ? `
         <div class="answer-panel">
-          <p class="hindi-word">${escapeHtml(word.hindi)}</p>
-          ${word.transliteration ? `<div class="transliteration">${escapeHtml(word.transliteration)}</div>` : ''}
+          <p class="english-answer"${englishToHindi ? '' : ' lang="hi"'}>${escapeHtml(answerLabel)}</p>
+          <p class="hindi-word"${englishToHindi ? ' lang="hi"' : ''}>${escapeHtml(answerMain)}</p>
+          ${answerSub ? `<div class="transliteration" lang="hi-Latn">${escapeHtml(answerSub)}</div>` : ''}
           <div class="actions" style="margin-top: 18px;">
-            <button class="btn secondary" type="button" data-action="hear-hindi">🔊 Hear Hindi</button>
+            <button class="btn secondary" type="button" data-action="hear-english">🔊 English</button>
+            <button class="btn secondary" type="button" data-action="hear-hindi">🔊 Hindi</button>
             <button class="btn good" type="button" data-action="correct">✅ I knew it</button>
-            <button class="btn practice-btn" type="button" data-action="practice">🔁 Practice again</button>
+            <button class="btn practice-btn" type="button" data-action="practice">🔁 Practice</button>
           </div>
         </div>
       `
@@ -299,7 +501,7 @@
       ? ''
       : `
         <div class="actions">
-          <button class="btn secondary" type="button" data-action="hear-english">🔊 Hear English</button>
+          <button class="btn secondary" type="button" data-action="${frontSoundAction}">${frontSoundLabel}</button>
           <button class="btn primary" type="button" data-action="show-answer">👀 Show answer</button>
           <button class="btn secondary" type="button" data-action="skip">⏭️ Skip</button>
         </div>
@@ -307,12 +509,16 @@
 
     cardStage.innerHTML = `
       <div class="flashcard">
-        <div class="picture-wrap">${pictureHtml(word)}</div>
-        <div class="prompt">What is this in Hindi?</div>
+        ${directionToggle}
+        <button class="picture-wrap picture-button" type="button" data-action="picture-sound">
+          ${pictureHtml(word, englishToHindi ? word.english : word.hindi, englishToHindi ? 'en' : 'hi')}
+        </button>
+        <div class="prompt">${promptText}</div>
         ${frontActions}
         ${answerPanel}
       </div>
     `;
+    applyPlayfulTheme(deckIndex);
   }
 
   function renderEmpty() {
@@ -361,6 +567,7 @@
   function startPlay() {
     deck = buildDeck();
     deckIndex = 0;
+    colorOffset = 0;
     revealed = false;
     session = { correct: 0, practice: 0 };
     if (deck.length === 0) {
@@ -410,11 +617,33 @@
     return value;
   }
 
+  let currentAudio = null;
+
+  function stopSpeech() {
+    if (window.AndroidTTS && typeof window.AndroidTTS.stop === 'function') {
+      window.AndroidTTS.stop();
+    }
+    if (window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+    if (currentAudio) {
+      currentAudio.pause();
+      currentAudio.currentTime = 0;
+      currentAudio = null;
+    }
+  }
+
   function speak(text, lang, rate = 0.9) {
     const value = String(text || '').trim();
-    if (!value || !window.speechSynthesis) return;
+    if (!value) return;
 
-    window.speechSynthesis.cancel();
+    stopSpeech();
+    if (window.AndroidTTS && typeof window.AndroidTTS.speak === 'function') {
+      window.AndroidTTS.speak(value, lang, rate);
+      return;
+    }
+    if (!window.speechSynthesis) return;
+
     const utterance = new SpeechSynthesisUtterance(value);
     utterance.lang = lang;
     utterance.rate = rate;
@@ -424,10 +653,17 @@
 
   function speakHindi(word) {
     const audioUrl = safeAudioUrl(word && word.audio);
+    stopSpeech();
     if (audioUrl) {
-      window.speechSynthesis.cancel();
       const audio = new Audio(audioUrl);
-      audio.play().catch(() => speak(word.hindi, 'hi-IN', 0.82));
+      currentAudio = audio;
+      audio.addEventListener('ended', () => {
+        if (currentAudio === audio) currentAudio = null;
+      });
+      audio.play().catch(() => {
+        if (currentAudio === audio) currentAudio = null;
+        speak(word.hindi, 'hi-IN', 0.82);
+      });
       return;
     }
     speak(word.hindi, 'hi-IN', 0.82);
@@ -466,13 +702,13 @@
             <button class="lang-pill${conversationLang === 'hindi' ? ' active' : ''}" type="button" data-action="talk-lang-hindi">हिंदी</button>
           </div>
         </div>
-        <div class="conversation-bubble ${isHindi ? 'hindi' : 'english'}">
-          <div class="conversation-speaker" aria-hidden="true">${isHindi ? '🧒' : '🧑'}</div>
-          <div class="conversation-body">
-            <p class="conversation-text">${escapeHtml(mainText)}</p>
-            ${subText ? `<div class="transliteration">${escapeHtml(subText)}</div>` : ''}
-          </div>
-        </div>
+        <button class="conversation-bubble conversation-sound ${isHindi ? 'hindi' : 'english'}" type="button" data-action="talk-bubble-sound">
+          <span class="conversation-speaker" aria-hidden="true">${isHindi ? '🧒' : '🧑'}</span>
+          <span class="conversation-body">
+            <span class="conversation-text"${isHindi ? ' lang="hi"' : ''}>${escapeHtml(mainText)}</span>
+            ${subText ? `<span class="transliteration" lang="hi-Latn">${escapeHtml(subText)}</span>` : ''}
+          </span>
+        </button>
         <p class="hint">Toggle the language, listen, then say it out loud.</p>
         <div class="actions">
           <button class="btn secondary" type="button" data-action="talk-hear-english">🔊 English</button>
@@ -489,6 +725,7 @@
         </div>
       </div>
     `;
+    applyPlayfulTheme(index);
   }
 
   function handleTalkAction(action) {
@@ -508,17 +745,38 @@
         renderConversation();
         break;
       case 'talk-hear-english':
+        playPop();
         speak(word.english, 'en-US', 0.95);
         break;
       case 'talk-hear-hindi':
+        playPop();
         speakHindi(word);
         break;
+      case 'talk-bubble-sound': {
+        colorOffset = (colorOffset + 1) % PLAYFUL_THEMES.length;
+        applyPlayfulTheme(index);
+        const bubble = talkStage.querySelector('.conversation-sound');
+        if (bubble) {
+          bubble.classList.remove('tap-pop');
+          void bubble.offsetWidth;
+          bubble.classList.add('tap-pop');
+        }
+        playPop();
+        if (conversationLang === 'hindi') {
+          speakHindi(word);
+        } else {
+          speak(word.english, 'en-US', 0.95);
+        }
+        break;
+      }
       case 'talk-correct':
+        playPop(760);
         recordResult(word, 'correct', false);
         conversationIndex += 1;
         renderConversation();
         break;
       case 'talk-practice':
+        playPop(420);
         recordResult(word, 'practice', false);
         conversationIndex += 1;
         renderConversation();
@@ -533,6 +791,7 @@
         break;
       case 'talk-restart':
         conversationIndex = 0;
+        colorOffset = 0;
         renderConversation();
         break;
       default:
@@ -544,28 +803,70 @@
     const word = currentWord();
 
     switch (action) {
-      case 'hear-english':
-        if (word) speak(word.english, 'en-US', 0.95);
+      case 'direction-english-hindi':
+        playDirection = 'english-hindi';
+        revealed = false;
+        localStorage.setItem('hindiFlashcards.playDirection.v1', playDirection);
+        renderCard();
         break;
+      case 'direction-hindi-english':
+        playDirection = 'hindi-english';
+        revealed = false;
+        localStorage.setItem('hindiFlashcards.playDirection.v1', playDirection);
+        renderCard();
+        break;
+      case 'hear-english':
+        if (word) {
+          playPop();
+          speak(word.english, 'en-US', 0.95);
+        }
+        break;
+      case 'picture-sound': {
+        if (!word) return;
+        colorOffset = (colorOffset + 1) % PLAYFUL_THEMES.length;
+        applyPlayfulTheme(deckIndex);
+        const pictureButton = cardStage.querySelector('.picture-button');
+        if (pictureButton) {
+          pictureButton.classList.remove('tap-pop');
+          void pictureButton.offsetWidth;
+          pictureButton.classList.add('tap-pop');
+        }
+        playPop();
+        if (playDirection === 'hindi-english') {
+          speakHindi(word);
+        } else {
+          speak(word.english, 'en-US', 0.95);
+        }
+        break;
+      }
       case 'show-answer':
         if (!word) return;
         revealed = true;
         renderCard();
-        speakHindi(word);
+        if (playDirection === 'hindi-english') {
+          speak(word.english, 'en-US', 0.95);
+        } else {
+          speakHindi(word);
+        }
         break;
       case 'hear-hindi':
-        if (word) speakHindi(word);
+        if (word) {
+          playPop();
+          speakHindi(word);
+        }
         break;
       case 'skip':
         nextCard();
         break;
       case 'correct':
         if (!word) return;
+        playPop(760);
         recordResult(word, 'correct');
         nextCard();
         break;
       case 'practice':
         if (!word) return;
+        playPop(420);
         recordResult(word, 'practice');
         nextCard();
         break;
@@ -605,6 +906,7 @@
     $('playView').classList.toggle('active', tabName === 'play');
     $('wordsView').classList.toggle('active', tabName === 'words');
     if (tabName === 'talk') renderConversation();
+    if (tabName === 'play' && deckIndex < deck.length) applyPlayfulTheme(deckIndex);
     renderStats();
   }
 
@@ -648,8 +950,8 @@
           </div>
           <div class="word-actions">
             <button class="btn secondary" type="button" data-action="listen-word" data-id="${escapeHtml(word.id)}" title="Listen in Hindi">🔊 Listen</button>
-            <button class="btn secondary" type="button" data-action="edit-word" data-id="${escapeHtml(word.id)}">Edit</button>
-            <button class="btn secondary" type="button" data-action="delete-word" data-id="${escapeHtml(word.id)}">Delete</button>
+            ${parentUnlocked ? `<button class="btn secondary" type="button" data-action="edit-word" data-id="${escapeHtml(word.id)}">Edit</button>
+            <button class="btn secondary" type="button" data-action="delete-word" data-id="${escapeHtml(word.id)}">Delete</button>` : ''}
           </div>
         </article>
       `;
@@ -676,6 +978,7 @@
   }
 
   function openWordForm(word = null) {
+    if (!parentUnlocked) return;
     resetWordForm();
     if (word) {
       $('wordId').value = word.id;
@@ -748,11 +1051,23 @@
   }
 
   function exportWords() {
-    const blob = new Blob([JSON.stringify(words, null, 2)], { type: 'application/json' });
+    const payload = {
+      version: 2,
+      seedVersion: DEFAULTS_VERSION,
+      exportedAt: new Date().toISOString(),
+      words,
+      activity
+    };
+    const json = JSON.stringify(payload, null, 2);
+    if (window.AndroidExport && typeof window.AndroidExport.saveJson === 'function') {
+      window.AndroidExport.saveJson(json, 'hindi-flashcards-backup.json');
+      return;
+    }
+    const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = 'hindi-flashcards-words.json';
+    anchor.download = 'hindi-flashcards-backup.json';
     anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -763,36 +1078,129 @@
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result || ''));
-        if (!Array.isArray(parsed)) throw new Error('bad shape');
+        const importedList = Array.isArray(parsed) ? parsed : parsed.words;
+        if (!Array.isArray(importedList)) throw new Error('bad shape');
 
-        const imported = parsed.map((word, index) => normalizeWord(word, index)).filter((word) => word.english && word.hindi);
+        const imported = importedList
+          .map((word, index) => normalizeWord(word, index))
+          .filter((word) => word.english && word.hindi);
+        const importedSeedVersion = Array.isArray(parsed) ? 0 : Number(parsed.seedVersion) || 0;
+        if (importedSeedVersion < SEED_CORRECTIONS_VERSION) {
+          imported.forEach(applySeedCorrections);
+        }
+        if (importedSeedVersion < 5) {
+          imported.forEach(applySeedLabelCorrections);
+        }
+        imported.forEach(clearMismatchedSeedAudio);
         if (imported.length === 0) throw new Error('empty');
 
-        const byId = new Map(words.map((word) => [word.id, word]));
-        const byKey = new Map(words.map((word) => [wordKey(word), word]));
+        const merged = [...words];
+        let added = 0;
+        let updated = 0;
 
-        words = imported.map((word) => {
-          const existing = byId.get(word.id) || byKey.get(wordKey(word));
-          if (!existing) return word;
-          return {
+        imported.forEach((word) => {
+          let index = merged.findIndex((existing) => existing.id === word.id);
+          if (index < 0) {
+            index = merged.findIndex((existing) => wordKey(existing) === wordKey(word));
+          }
+          if (index < 0) {
+            merged.push(word);
+            added += 1;
+            return;
+          }
+
+          const existing = merged[index];
+          const useExistingProgress = (existing.lastSeen || 0) >= (word.lastSeen || 0);
+          const next = {
+            ...existing,
             ...word,
             id: existing.id || word.id,
-            box: existing.box,
-            correct: existing.correct,
-            incorrect: existing.incorrect,
-            lastSeen: existing.lastSeen,
-            createdAt: existing.createdAt || word.createdAt
+            box: useExistingProgress ? existing.box || 1 : word.box || 1,
+            correct: Math.max(existing.correct || 0, word.correct || 0),
+            incorrect: Math.max(existing.incorrect || 0, word.incorrect || 0),
+            lastSeen: Math.max(existing.lastSeen || 0, word.lastSeen || 0) || null,
+            createdAt: Math.min(existing.createdAt || word.createdAt, word.createdAt || existing.createdAt)
           };
+          merged[index] = next;
+          if (['english', 'hindi', 'transliteration', 'emoji', 'image', 'audio', 'active', 'box', 'correct', 'incorrect', 'lastSeen', 'createdAt']
+            .some((field) => existing[field] !== next[field])) {
+            updated += 1;
+          }
         });
 
-        saveWords();
-        renderWordList();
-        window.alert(`Imported ${words.length} word${words.length === 1 ? '' : 's'}.`);
+        const nextActivity = JSON.parse(JSON.stringify(activity));
+        if (parsed && parsed.activity && typeof parsed.activity === 'object') {
+          Object.entries(parsed.activity).forEach(([key, value]) => {
+            if (!value || typeof value !== 'object') return;
+            const fields = ['correct', 'practice', 'attempts', 'points'];
+            const current = nextActivity[key] || { correct: 0, practice: 0, attempts: 0, points: 0 };
+            const incoming = {};
+            const existingCounts = {};
+            fields.forEach((field) => {
+              existingCounts[field] = Math.max(0, Number(current[field]) || 0);
+              incoming[field] = Math.max(0, Number(value[field]) || 0);
+            });
+            const currentCoversIncoming = fields.every((field) => existingCounts[field] >= incoming[field]);
+            const incomingCoversCurrent = fields.every((field) => incoming[field] >= existingCounts[field]);
+            nextActivity[key] = {};
+            fields.forEach((field) => {
+              nextActivity[key][field] = currentCoversIncoming
+                ? existingCounts[field]
+                : incomingCoversCurrent
+                  ? incoming[field]
+                  : existingCounts[field] + incoming[field];
+            });
+          });
+        }
+
+        if (saveWords(merged)) {
+          const importedSeedIds = new Set(imported.map((word) => word.id).filter((wordId) => wordId.startsWith('seed-')));
+          if (importedSeedIds.size) {
+            saveDeletedSeedIds(loadDeletedSeedIds().filter((wordId) => !importedSeedIds.has(wordId)));
+          }
+          words = merged;
+          if (saveActivity(nextActivity)) {
+            activity = nextActivity;
+          } else {
+            window.alert('Words were imported, but progress could not be saved because storage is full.');
+          }
+          renderWordList();
+          renderStats();
+          window.alert(`Imported ${added} new and updated ${updated} word${updated === 1 ? '' : 's'}. Existing words were kept.`);
+        }
       } catch (error) {
         window.alert('That file does not look like a valid flashcard word list.');
       }
     };
     reader.readAsText(file);
+  }
+
+  function updateParentControls() {
+    document.querySelectorAll('.parent-control').forEach((control) => {
+      control.classList.toggle('hidden', !parentUnlocked);
+    });
+    $('parentGateBtn').textContent = parentUnlocked ? 'Lock parent tools' : 'Parent';
+    if (!parentUnlocked) closeWordForm();
+  }
+
+  function handleParentGate() {
+    if (parentUnlocked) {
+      parentUnlocked = false;
+      updateParentControls();
+      renderWordList();
+      return;
+    }
+
+    const first = 3 + Math.floor(Math.random() * 6);
+    const second = 2 + Math.floor(Math.random() * 7);
+    const answer = window.prompt(`Parent check: what is ${first} + ${second}?`);
+    if (answer !== null && Number(answer.trim()) === first + second) {
+      parentUnlocked = true;
+      updateParentControls();
+      renderWordList();
+    } else if (answer !== null) {
+      window.alert('That answer was not correct. Parent tools stayed locked.');
+    }
   }
 
   cardStage.addEventListener('click', (event) => {
@@ -821,6 +1229,9 @@
       const ok = window.confirm(`Delete "${word.english}" (${word.hindi})?`);
       if (!ok) return;
       words = words.filter((item) => item.id !== id);
+      if (id.startsWith('seed-')) {
+        saveDeletedSeedIds([...loadDeletedSeedIds(), id]);
+      }
       saveWords();
       renderWordList();
       if ($('wordId').value === id) closeWordForm();
@@ -831,6 +1242,7 @@
     tab.addEventListener('click', () => switchTab(tab.dataset.tab));
   });
 
+  $('parentGateBtn').addEventListener('click', handleParentGate);
   $('addWordBtn').addEventListener('click', () => openWordForm());
   wordSearch.addEventListener('input', () => {
     wordSearchQuery = wordSearch.value;
@@ -885,18 +1297,25 @@
     if (id) {
       const index = words.findIndex((word) => word.id === id);
       if (index >= 0) {
-        words[index] = { ...words[index], ...base };
+        const previous = words[index];
+        words[index] = {
+          ...previous,
+          ...base,
+          audio: previous.hindi === hindi ? previous.audio : ''
+        };
       }
     } else {
       words.push(normalizeWord({ ...base, id: `word-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}` }, words.length));
     }
 
-    saveWords();
-    renderWordList();
-    closeWordForm();
-    window.alert('Word saved.');
+    if (saveWords()) {
+      renderWordList();
+      closeWordForm();
+      window.alert('Word saved.');
+    }
   });
 
+  updateParentControls();
   renderStats();
   renderWordList();
   renderConversation();

@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#fff7ed">
   <title>Hindi Flashcards</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -58,14 +60,15 @@
         <div class="words-header">
           <div>
             <h1>Word list</h1>
-            <p class="hint">Add the words your child is learning. Upload a picture or paste an image link.</p>
+            <p class="hint">Browse and listen safely. A parent can unlock editing, import, and export.</p>
           </div>
           <div class="words-actions">
             <input id="wordSearch" class="word-search" type="search" placeholder="🔎 Search words" aria-label="Search words">
-            <button id="exportWords" class="secondary" type="button">Export</button>
-            <button id="importWords" class="secondary" type="button">Import</button>
+            <button id="parentGateBtn" class="btn secondary" type="button">Parent</button>
+            <button id="exportWords" class="btn secondary parent-control hidden" type="button">Export</button>
+            <button id="importWords" class="btn secondary parent-control hidden" type="button">Import</button>
             <input id="importFile" type="file" accept="application/json,.json" hidden>
-            <button id="addWordBtn" class="primary" type="button">+ Add word</button>
+            <button id="addWordBtn" class="btn primary parent-control hidden" type="button">+ Add word</button>
           </div>
         </div>
 
@@ -90,7 +93,7 @@
             </label>
             <label>
               Image link
-              <input id="fImageUrl" type="text" placeholder="assets/mango.webp or https://...">
+              <input id="fImageUrl" type="text" placeholder="assets/mango.webp">
             </label>
             <label>
               Or upload picture
@@ -102,8 +105,8 @@
               Active in flashcards
             </label>
             <div class="form-actions">
-              <button class="primary" type="submit">Save word</button>
-              <button id="cancelWord" class="secondary" type="button">Cancel</button>
+              <button class="btn primary" type="submit">Save word</button>
+              <button id="cancelWord" class="btn secondary" type="button">Cancel</button>
             </div>
           </form>
         </div>
